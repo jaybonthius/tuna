@@ -94,13 +94,19 @@
   (test-user:press! "C-g C-g")
   (check-equal? #f (pi-menu-test/menus:menu)))
 
+;; The command waits for Pi's answer to the prompt, and the menu takes no
+;; other entry until it has, so the test waits for its end.
 (test "an entry of Pi's commands reads the command's arguments and sends it"
-  (test-user:press! "C-c C-p x a")
-  (check-equal? #f (pi-menu-test/menus:menu))
-  (check-equal? "Arguments for /audit (empty for none): " (pi-menu-test/menus:asking))
-  (test-user:type! "now")
-  (test-user:press! "RET")
-  (test-runner:wait-until (lambda () (equal? "/audit now" (ref (test-pi:last-request f "prompt") "message")))))
+  (let* ([ended #f] [note (lambda (run . arguments) (apply run arguments) (set! ended #t))])
+    (advice-add! pi-picker:run-command note)
+    (test-user:press! "C-c C-p x a")
+    (check-equal? #f (pi-menu-test/menus:menu))
+    (check-equal? "Arguments for /audit (empty for none): " (pi-menu-test/menus:asking))
+    (test-user:type! "now")
+    (test-user:press! "RET")
+    (test-runner:wait-until (lambda () ended))
+    (advice-remove! pi-picker:run-command note)
+    (check-equal? "/audit now" (ref (test-pi:last-request f "prompt") "message"))))
 
 (define (entry-node key)
   (find (lambda (n)
