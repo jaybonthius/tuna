@@ -64,7 +64,9 @@
     (exists (lambda (word) (let ([k (string-length word)]) (and (>= n k) (string=? word (substring text (- n k) n)))))
             '(" finished" " stopped"))))
 
-(define (take-said!) (let ([said (reverse (remp %end? %said))]) (set! %said '()) said))
+(define (said) (reverse (remp %end? %said)))
+
+(define (take-said!) (let ([found (said)]) (set! %said '()) found))
 
 ;; ask's own writer reports each message as a warning, which would fail
 ;; the test file.

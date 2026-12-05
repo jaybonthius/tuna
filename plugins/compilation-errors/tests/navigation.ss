@@ -40,10 +40,15 @@
   (check-equal? '("a.c" 2 8) (visited '("a.c" 2 8)))
   (T))
 
+;; The previous test ends on a.c's error, so the move to b.c is waited for
+;; first: a wait for a.c alone would end before either key had acted.
 (test "C-u M-g n starts again at the first error, saying First"
   (test-user:press! "M-g n")
+  (check-equal? '("b.c" 4 0) (visited '("b.c" 4 0)))
   (test-user:press! "C-u M-g n")
-  (check-equal? (list '("a.c" 2 8) '("Next locus from *errors*" "First locus from *errors*")) (list (visited '("a.c" 2 8)) (T))))
+  (check-equal? '("a.c" 2 8) (visited '("a.c" 2 8)))
+  (test-runner:wait-for-value '("Next locus from *errors*" "First locus from *errors*") compilation-errors-test:said)
+  (T))
 
 (test "M-g n counts from the build's current error, not from the point of its view: point moved to the end changes nothing"
   (let ([bv (compilation-errors-test:view-of build)])
