@@ -10,6 +10,8 @@
 
 (define (live? e) (and (pair? e) (not (equal? e '(script "location.reload()")))))
 
+(define (live-event? expected e) (live? e))
+
 (define (signal! name) (call-with-output-file (home-file name) (lambda (p) (void))))
 
 (test "a page open across a restart is told to reload by the Tuna that starts again on the same port, and its reload is served as a new client of it"
@@ -24,7 +26,7 @@
     (web-test/http:on-port port
       (lambda ()
         (let ([p (web-test/http:page)])
-          (check (live? (web-test/http:connect-and-next! p)))
+          (check-compare live-event? 'live (web-test/http:connect-and-next! p))
           (signal! "go")
           (check-equal? 'closed (web-test/http:next p 30))
           (check-equal? port (port-in "url-again"))
@@ -32,7 +34,7 @@
             (let ([first (web-test/http:connect-and-next! p)]) (list first (web-test/http:next p))))
           (let ([reloaded (web-test/http:page)])
             (check (not (string=? (web-test/http:id p) (web-test/http:id reloaded))))
-            (check (live? (web-test/http:connect-and-next! reloaded)))))))
+            (check-compare live-event? 'live (web-test/http:connect-and-next! reloaded))))))
     (signal! "done")
     (test-runner:wait-until (lambda () status))
     (check-equal? 0 status)))
