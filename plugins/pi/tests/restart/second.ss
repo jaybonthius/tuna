@@ -1,4 +1,9 @@
-(import (tuna) (test) (test-runner) (processes) (pi) (test-pi) (pi-test))
+(import (tuna) (test) (test-runner) (processes) (saved) (pi) (test-pi) (pi-test))
+
+;; What the first Tuna left for this one to take the chat back from.
+(define (saved-chats)
+  (let ([file (string-append (getenv "HOME") "/.local/share/tuna/saved/" (saved:relative-file '(pi) '%chats))])
+    (if (file-exists? file) (call-with-input-file file read) (list 'no-file file))))
 
 (define (shown chat) (map (lambda (item) (cons (car item) (cddr item))) (pi-test:transcript chat)))
 
@@ -11,7 +16,7 @@
 
 (test "after a restart the chat takes back its held Pi mid-reply: the reply goes on, each message is shown once, only the unanswered question is asked again, and no request id is used twice"
   (test-runner:wait-until (lambda () (and (pair? (pi:chats)) (pi:chat-process (car (pi:chats)))))
-    (lambda () (map (lambda (c) (list c (pi:chat-activity c) (pi:chat-process c))) (pi:chats))))
+    (lambda () (list (map (lambda (c) (list c (pi:chat-activity c) (pi:chat-process c))) (pi:chats)) (saved-chats))))
   (let* ([chat (car (pi:chats))] [f (pi-test:fake chat)])
     (check-equal? (call-with-input-file "pi-pid" read) (processes:pid (pi:chat-process chat)))
     (check-equal? '("q2") (map pi:dialog-id (pi:chat-dialogs chat)))
