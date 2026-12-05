@@ -12,21 +12,35 @@
 
 (define (words) (let ([text (test-user:text)]) (substring text 0 (fx- (string-length text) 1))))
 
+;; The microphone and the page may take any time to start, so the test
+;; waits for a second of audio at the rate claimed, then bounds the count
+;; from above by the time the capture ran: a page sending at 48,000 Hz
+;; would pass the bound however slow the machine.
 (test "C-c v in a browser opens its microphone, whose audio reaches the recogniser at 16,000 Hz; C-c v again sends the rest and ends it"
-  (test-user:show! "|")
-  (test-browser:press! page "C-c v")
-  (check (dictating?))
-  (check-equal? "Dictating… (C-c v to stop)" (echo-area:current-message))
-  (timers:sleep 1.5)
-  (test-browser:press! page "C-c v")
-  (test-runner:wait-until (lambda () (not (dictating?))))
-  (check-equal? "Stopped dictating" (echo-area:current-message))
-  (let* ([text (words)] [space (let loop ([i 0]) (if (char=? (string-ref text i) #\space) i (loop (fx+ i 1))))]
-         [count (string->number (substring text 0 space))])
-    (check-equal? " samples loud" (substring text space (string-length text)))
-    ;; 1.5 s at 16,000 Hz, less the time the microphone and the page take
-    ;; to start, and the chunk the page still held.
-    (check (< 12000 count 26000))))
+  (let* ([uploaded 0]
+         [count-samples (lambda (next client bytes)
+                          (when (fx> (bytevector-length bytes) 4)
+                            (set! uploaded (+ uploaded (fxquotient (fx- (bytevector-length bytes) 4) 4))))
+                          (next client bytes))]
+         [from (real-time)])
+    (advice-add! voice:%upload count-samples)
+    (test-user:show! "|")
+    (test-browser:press! page "C-c v")
+    (check (dictating?))
+    (check-equal? "Dictating… (C-c v to stop)" (echo-area:current-message))
+    (test-runner:wait-until (lambda () (>= uploaded 16000)) (lambda () uploaded))
+    (test-browser:press! page "C-c v")
+    (test-runner:wait-until (lambda () (not (dictating?))))
+    (advice-remove! voice:%upload count-samples)
+    (check-equal? "Stopped dictating" (echo-area:current-message))
+    (let* ([ms (- (real-time) from)] [text (words)]
+           [space (let loop ([i 0]) (if (char=? (string-ref text i) #\space) i (loop (fx+ i 1))))]
+           [count (string->number (substring text 0 space))])
+      (check-equal? " samples loud" (substring text space (string-length text)))
+      (check-equal? uploaded count)
+      ;; 16 samples a millisecond, with a quarter to spare, and the chunk
+      ;; the page still held.
+      (check (<= count (+ 1600 (* 20 ms)))))))
 
 (test "C-g stops the browser's capture at once"
   (test-user:show! "|")
