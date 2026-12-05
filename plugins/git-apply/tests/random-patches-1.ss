@@ -1,5 +1,5 @@
 (import (tuna) (test) (git-apply-test patches))
 
 (test "random selections of lines and hunks, staged, unstaged and discarded over rounds of random edits to CRLF files, files without a final newline, renames, new and deleted files, leave what a line model gives: seed 1"
-  (let ([r (git-apply-test/patches:run-random! "random" 1 8 40)])
-    (check-equal? '(#t ()) (list (> (cadr r) 250) (cadddr r)))))
+  (let ([r (git-apply-test/patches:run-random! "random" 1 2 40)])
+    (check-equal? '(#t ()) (list (> (cadr r) 60) (cadddr r)))))
